@@ -95,7 +95,21 @@ class Sphere:
         Return:
           Hit -- the hit data
         """
-        # TODO A4 implement this function
+        c = np.asarray(self.center, np.float64)
+        d = ray.direction
+        oc = ray.origin - c
+        a = d @ d
+        b = 2.0 * (d @ oc)
+        cc = oc @ oc - float(self.radius) ** 2
+        disc = b * b - 4.0 * a * cc
+        if disc < 0:
+            return no_hit
+        sq = np.sqrt(disc)
+        for t in ((-b - sq) / (2.0 * a), (-b + sq) / (2.0 * a)):
+            if ray.start <= t <= ray.end:
+                p = ray.origin + t * d
+                n = (p - c) / float(self.radius)
+                return Hit(t, p, n, self.material)
         return no_hit
 
 
@@ -119,8 +133,30 @@ class Triangle:
         Return:
           Hit -- the hit data
         """
-        # TODO A4 implement this function
-        return no_hit
+        vs = np.asarray(self.vs, np.float64)
+        a, b, c = vs[0], vs[1], vs[2]
+        e1 = b - a
+        e2 = c - a
+        d = ray.direction
+        pvec = np.cross(d, e2)
+        det = e1 @ pvec
+        if abs(det) < 1e-12:
+            return no_hit
+        inv = 1.0 / det
+        tvec = ray.origin - a
+        beta = (tvec @ pvec) * inv
+        if beta < 0 or beta > 1:
+            return no_hit
+        qvec = np.cross(tvec, e1)
+        gamma = (d @ qvec) * inv
+        if gamma < 0 or beta + gamma > 1:
+            return no_hit
+        t = (e2 @ qvec) * inv
+        if t < ray.start or t > ray.end:
+            return no_hit
+        n = np.cross(e1, e2)
+        n = n / np.linalg.norm(n)
+        return Hit(t, ray.origin + t * d, n, self.material)
 
 
 class Camera:
@@ -138,9 +174,18 @@ class Camera:
         """
         self.eye = eye
         self.aspect = aspect
-        self.f = None; # you should set this to the distance from your center of projection to the image plane
-        self.M = np.eye(4);  # set this to the matrix that transforms your camera's coordinate system to world coordinates
-        # TODO A4 implement this constructor to store whatever you need for ray generation
+        eye64 = np.asarray(eye, np.float64)
+        w = normalize(eye64 - np.asarray(target, np.float64))
+        u = normalize(np.cross(np.asarray(up, np.float64), w))
+        v = np.cross(w, u)
+        self.f = 1.0
+        self.half_h = self.f * np.tan(np.radians(vfov) / 2.0)
+        self.half_w = aspect * self.half_h
+        self.M = np.eye(4)
+        self.M[:3, 0] = u
+        self.M[:3, 1] = v
+        self.M[:3, 2] = w
+        self.M[:3, 3] = eye64
 
     def generate_ray(self, img_point):
         """Compute the ray corresponding to a point in the image.
@@ -151,8 +196,10 @@ class Camera:
         Return:
           Ray -- The ray corresponding to that image location (not necessarily normalized)
         """
-        # TODO A4 implement this function
-        return Ray(vec([0,0,0]), vec([0,0,1]))
+        x = (2.0 * img_point[0] - 1.0) * self.half_w
+        y = (1.0 - 2.0 * img_point[1]) * self.half_h
+        d = self.M[:3, :3] @ np.array([x, y, -self.f])
+        return Ray(self.M[:3, 3], d)
 
 
 class PointLight:
@@ -177,8 +224,21 @@ class PointLight:
         Return:
           (3,) -- the light reflected from the surface
         """
-        # TODO A4 implement this function
-        return vec([0,0,0])
+        p = hit.point
+        n = hit.normal
+        lvec = np.asarray(self.position, np.float64) - p
+        r = np.linalg.norm(lvec)
+        l = lvec / r
+        
+        shadow = Ray(p, l, start=SHADOW_EPS, end=r)
+        if scene.intersect(shadow).t < np.inf:
+            return vec([0, 0, 0])
+        v = -ray.direction / np.linalg.norm(ray.direction)
+        h = normalize(l + v)
+        m = hit.material
+        spec = max(0.0, n @ h) ** m.p
+        diffuse = max(0.0, n @ l)
+        return (m.k_d + m.k_s * spec) * self.intensity * diffuse / (r * r)
 
 
 class AmbientLight:
@@ -201,8 +261,7 @@ class AmbientLight:
         Return:
           (3,) -- the light reflected from the surface
         """
-        # TODO A4 implement this function
-        return vec([0,0,0])
+        return hit.material.k_a * self.intensity
 
 
 class Scene:
@@ -225,11 +284,16 @@ class Scene:
         Return:
           Hit -- the hit data
         """
-        # TODO A4 implement this function
-        return no_hit
+        best = no_hit
+        for s in self.surfs:
+            h = s.intersect(ray)
+            if h.t < best.t:
+                best = h
+        return best
 
 
 MAX_DEPTH = 4
+SHADOW_EPS = 1e-6
 
 def shade(ray, hit, scene, lights, depth=0):
     """Compute shading for a ray-surface intersection.
@@ -245,8 +309,23 @@ def shade(ray, hit, scene, lights, depth=0):
     When mirror reflection is being computed, recursion will only proceed to a depth
     of MAX_DEPTH, with zero contribution beyond that depth.
     """
-    # TODO A4 implement this function
-    return vec([0,0,0])
+    color = np.zeros(3, np.float64)
+    for light in lights:
+        color = color + light.illuminate(ray, hit, scene)
+
+    k_m = hit.material.k_m
+    if depth < MAX_DEPTH and np.any(k_m):
+        d = ray.direction / np.linalg.norm(ray.direction)
+        n = hit.normal
+        refl = d - 2.0 * (n @ d) * n
+        rray = Ray(hit.point, refl, start=SHADOW_EPS)
+        rhit = scene.intersect(rray)
+        if rhit.t < np.inf:
+            rcolor = shade(rray, rhit, scene, lights, depth + 1)
+        else:
+            rcolor = scene.bg_color
+        color = color + k_m * rcolor
+    return color
 
 
 def render_image(camera, scene, lights, nx, ny):
@@ -260,5 +339,13 @@ def render_image(camera, scene, lights, nx, ny):
     Returns:
       (ny, nx, 3) float32 -- the RGB image
     """
-    # TODO A4 implement this function
-    return np.zeros((ny,nx,3), np.float32)
+    out = np.zeros((ny, nx, 3), np.float32)
+    for i in range(ny):
+        for j in range(nx):
+            ray = camera.generate_ray(np.array([(j + 0.5) / nx, (i + 0.5) / ny]))
+            hit = scene.intersect(ray)
+            if hit.t < np.inf:
+                out[i, j] = shade(ray, hit, scene, lights)
+            else:
+                out[i, j] = scene.bg_color
+    return out
