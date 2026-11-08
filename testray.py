@@ -176,6 +176,63 @@ class TestTriangleIntersect(unittest.TestCase):
         hit = tri.intersect(Ray(u + M @ [-0.3, 0.3, 1], M @ [0, 0, -1]))
         self.assertEqual(hit.t, np.inf)
 
+class TestExtras(unittest.TestCase):
+
+    def test_sphere_start_end(self):
+        s = Sphere(vec([0, 0, 0]), 1.0, None)
+        # origin inside: far hit
+        self.assertAlmostEqual(s.intersect(Ray(vec([0, 0, 0]), vec([1, 0, 0]))).t, 1.0)
+        # start past near hit: far hit
+        self.assertAlmostEqual(s.intersect(Ray(vec([-3, 0, 0]), vec([1, 0, 0]), start=3.5)).t, 4.0)
+        # end before hit: miss
+        self.assertEqual(s.intersect(Ray(vec([-3, 0, 0]), vec([1, 0, 0]), end=1.5)).t, np.inf)
+        # sphere behind ray: miss
+        self.assertEqual(s.intersect(Ray(vec([3, 0, 0]), vec([1, 0, 0]))).t, np.inf)
+
+    def test_triangle_start_end_parallel(self):
+        tri = Triangle(np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]]), None)
+        self.assertEqual(tri.intersect(Ray(vec([0.3, 0.3, 1]), vec([0, 0, -1]), end=0.5)).t, np.inf)
+        self.assertEqual(tri.intersect(Ray(vec([0.3, 0.3, 1]), vec([0, 0, -1]), start=1.5)).t, np.inf)
+        self.assertEqual(tri.intersect(Ray(vec([0.3, 0.3, 1]), vec([1, 0, 0]))).t, np.inf)
+
+    def test_scene_nearest(self):
+        a = Sphere(vec([0, 0, 0]), 1.0, 'a')
+        b = Sphere(vec([5, 0, 0]), 1.0, 'b')
+        ray = Ray(vec([10, 0, 0]), vec([-1, 0, 0]))
+        self.assertEqual(Scene([a, b]).intersect(ray).material, 'b')
+        self.assertEqual(Scene([b, a]).intersect(ray).material, 'b')
+        self.assertEqual(Scene([]).intersect(ray).t, np.inf)
+
+    def light_setup(self, occluder_x):
+        mat = Material(vec([0.5, 0.5, 0.5]))
+        p, n = vec([0, 0, 0]), vec([0, 1, 0])
+        ray = Ray(p + vec([-1, 1, 0]), vec([1, -1, 0]))
+        hit = Hit(1.0, p, n, mat)
+        light = PointLight(vec([0, 2, 0]), vec([1, 1, 1]))
+        scene = Scene([Sphere(vec([0, occluder_x, 0]), 0.2, mat)])
+        return light.illuminate(ray, hit, scene)
+
+    def test_shadows(self):
+        np.testing.assert_allclose(self.light_setup(1.0), 0)           # between
+        self.assertGreater(self.light_setup(5.0)[0], 0)                # beyond light
+
+    def test_ambient_and_specular(self):
+        mat = Material(vec([0.2, 0.4, 0.6]), k_s=0.5, p=10)
+        np.testing.assert_allclose(AmbientLight(0.3).illuminate(None, Hit(1, None, None, mat), None), 0.3 * vec([0.2, 0.4, 0.6]), rtol=1e-6)
+        # v is the mirror of l about n: specular term fully on
+        p, n = vec([0, 0, 0]), vec([0, 1, 0])
+        ray = Ray(vec([-1, 1, 0]), vec([1, -1, 0]))
+        light = PointLight(vec([1, 1, 0]) * np.sqrt(2) / 2, vec([1, 1, 1]))
+        out = light.illuminate(ray, Hit(1, p, n, mat), Scene([]))
+        r = 1.0
+        np.testing.assert_allclose(out, (vec([0.2, 0.4, 0.6]) + 0.5) * np.sqrt(2) / 2, rtol=1e-5)
+
+    def test_mirror_bg(self):
+        mat = Material(vec([0, 0, 0]), k_m=0.5)
+        scene = Scene([Sphere(vec([0, 0, 0]), 1.0, mat)], bg_color=vec([0.2, 0.4, 0.6]))
+        ray = Ray(vec([0, 0, 5]), vec([0, 0, -1]))
+        hit = scene.intersect(ray)
+        np.testing.assert_allclose(shade(ray, hit, scene, []), 0.5 * vec([0.2, 0.4, 0.6]), rtol=1e-6)
 
 
 if __name__ == '__main__':
