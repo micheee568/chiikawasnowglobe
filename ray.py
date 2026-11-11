@@ -328,7 +328,7 @@ def shade(ray, hit, scene, lights, depth=0):
     return color
 
 
-def render_image(camera, scene, lights, nx, ny):
+def render_image(camera, scene, lights, nx, ny, offset=(0.5, 0.5)):
     """Render a ray traced image.
 
     Parameters:
@@ -336,13 +336,14 @@ def render_image(camera, scene, lights, nx, ny):
       scene : Scene -- the scene to be rendered
       lights : Lights -- the lights illuminating the scene
       nx, ny : int -- the dimensions of the rendered image
+      offset : (2,) -- where in each pixel, in [0,1)^2, the single sample is taken
     Returns:
       (ny, nx, 3) float32 -- the RGB image
     """
     out = np.zeros((ny, nx, 3), np.float32)
     for i in range(ny):
         for j in range(nx):
-            ray = camera.generate_ray(np.array([(j + 0.5) / nx, (i + 0.5) / ny]))
+            ray = camera.generate_ray(np.array([(j + offset[0]) / nx, (i + offset[1]) / ny]))
             hit = scene.intersect(ray)
             if hit.t < np.inf:
                 out[i, j] = shade(ray, hit, scene, lights)
