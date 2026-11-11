@@ -113,6 +113,25 @@ class Sphere:
         return no_hit
 
 
+class Plane:
+
+    def __init__(self, point, normal, material):
+        
+        self.point = np.asarray(point, np.float64)
+        self.normal = normalize(np.asarray(normal, np.float64))
+        self.material = material
+
+    def intersect(self, ray):
+        
+        denom = ray.direction @ self.normal
+        if abs(denom) < 1e-12:
+            return no_hit
+        t = ((self.point - ray.origin) @ self.normal) / denom
+        if t < ray.start or t > ray.end:
+            return no_hit
+        return Hit(t, ray.origin + t * ray.direction, self.normal, self.material)
+
+
 class Triangle:
 
     def __init__(self, vs, material):

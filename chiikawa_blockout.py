@@ -29,7 +29,7 @@ def usagi(c):
 
 scene = Scene(
     chiikawa(vec([-1.1, 0.5, 0])) + hachiware(vec([0, 0.5, 0])) + usagi(vec([1.1, 0.5, 0])) +
-    [Sphere(vec([0, -40, 0]), 40, wood)])
+    [Plane(vec([0, 0, 0]), vec([0, 1, 0]), wood)])
 
 lights = [
     PointLight(vec([6, 8, 8]), vec([200, 180, 150])),

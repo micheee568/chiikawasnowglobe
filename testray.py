@@ -176,6 +176,31 @@ class TestTriangleIntersect(unittest.TestCase):
         hit = tri.intersect(Ray(u + M @ [-0.3, 0.3, 1], M @ [0, 0, -1]))
         self.assertEqual(hit.t, np.inf)
 
+class TestPlaneIntersect(unittest.TestCase):
+
+    def setUp(self):
+        self.plane = Plane(vec([0, 0, 0]), vec([0, 1, 0]), None)
+
+    def test_hit_from_above(self):
+        hit = self.plane.intersect(Ray(vec([0, 2, 0]), vec([0, -1, 0])))
+        self.assertAlmostEqual(hit.t, 2.)
+        np.testing.assert_allclose(hit.point, [0, 0, 0])
+        np.testing.assert_allclose(hit.normal, [0, 1, 0])
+
+    def test_parallel_misses(self):
+        hit = self.plane.intersect(Ray(vec([0, 1, 0]), vec([1, 0, 0])))
+        self.assertEqual(hit.t, np.inf)
+
+    def test_behind_origin_misses(self):
+        hit = self.plane.intersect(Ray(vec([0, 2, 0]), vec([0, 1, 0])))
+        self.assertEqual(hit.t, np.inf)
+
+    def test_normal_is_normalized(self):
+        plane = Plane(vec([0, 0, 0]), vec([0, 3, 0]), None)
+        hit = plane.intersect(Ray(vec([0, 2, 0]), vec([0, -1, 0])))
+        np.testing.assert_allclose(hit.normal, [0, 1, 0])
+
+
 class TestExtras(unittest.TestCase):
 
     def test_sphere_start_end(self):
