@@ -235,5 +235,15 @@ class TestExtras(unittest.TestCase):
         np.testing.assert_allclose(shade(ray, hit, scene, []), 0.5 * vec([0.2, 0.4, 0.6]), rtol=1e-6)
 
 
+class TestRenderOffset(unittest.TestCase):
+
+    def test_offset_moves_sample(self):
+        bg = vec([0.2, 0.4, 0.6])
+        scene = Scene([Sphere(vec([0, 0, -5]), 1.0, Material(vec([1, 1, 1])))], bg_color=bg)
+        cam = Camera(vfov=90)
+        self.assertFalse(np.allclose(render_image(cam, scene, [AmbientLight(1)], 1, 1)[0, 0], bg))  # center hits sphere
+        np.testing.assert_allclose(render_image(cam, scene, [AmbientLight(1)], 1, 1, (0.0, 0.0))[0, 0], bg)  # corner misses
+
+
 if __name__ == '__main__':
     unittest.main()
