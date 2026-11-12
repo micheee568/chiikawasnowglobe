@@ -270,5 +270,27 @@ class TestRenderOffset(unittest.TestCase):
         np.testing.assert_allclose(render_image(cam, scene, [AmbientLight(1)], 1, 1, (0.0, 0.0))[0, 0], bg)  # corner misses
 
 
+class TestSphereIntersectAll(unittest.TestCase):
+
+    def setUp(self):
+        self.sphere = Sphere(vec([0, 0, 0]), 1.0, None)
+
+    def test_through_ray(self):
+        hits = self.sphere.intersect_all(Ray(vec([3, 0, 0]), vec([-1, 0, 0])))
+        self.assertEqual([h.t for h in hits], [2.0, 4.0])
+        self.assertEqual([h.entering for h in hits], [True, False])
+        np.testing.assert_almost_equal(hits[0].normal, vec([1, 0, 0]))
+        np.testing.assert_almost_equal(hits[1].normal, vec([-1, 0, 0]))  # outward at the far side
+
+    def test_miss_and_tangent(self):
+        self.assertEqual(self.sphere.intersect_all(Ray(vec([3, 2, 0]), vec([-1, 0, 0]))), [])
+        self.assertEqual(self.sphere.intersect_all(Ray(vec([3, 1, 0]), vec([-1, 0, 0]))), [])
+
+    def test_origin_inside_keeps_negative_t(self):
+        hits = self.sphere.intersect_all(Ray(vec([0, 0, 0]), vec([1, 0, 0])))
+        self.assertEqual([h.t for h in hits], [-1.0, 1.0])
+        self.assertEqual([h.entering for h in hits], [True, False])
+
+
 if __name__ == '__main__':
     unittest.main()
