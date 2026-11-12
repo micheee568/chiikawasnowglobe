@@ -55,7 +55,7 @@ class Material:
 
 class Hit:
 
-    def __init__(self, t, point=None, normal=None, material=None):
+    def __init__(self, t, point=None, normal=None, material=None, entering=None):
         """Create a Hit with the given data.
 
         Parameters:
@@ -63,11 +63,13 @@ class Hit:
           point : (3,) -- the 3D point where the intersection happens
           normal : (3,) -- the 3D outward-facing unit normal to the surface at the hit point
           material : (Material) -- the material of the surface
+          entering : bool -- for solids: True if the ray crosses into the solid here, False if it leaves
         """
         self.t = t
         self.point = point
         self.normal = normal
         self.material = material
+        self.entering = entering
 
 # Value to represent absence of an intersection
 no_hit = Hit(np.inf)
@@ -111,6 +113,28 @@ class Sphere:
                 n = (p - c) / float(self.radius)
                 return Hit(t, p, n, self.material)
         return no_hit
+
+    def intersect_all(self, ray):
+        """All boundary crossings along the full line of the ray, sorted by t.
+
+        Ignores ray.start and ray.end so that CSG can tell whether the ray origin is inside.
+        Return:
+          [Hit] -- empty on a miss or tangent, otherwise [entering hit, exiting hit]
+        """
+        c = np.asarray(self.center, np.float64)
+        d = ray.direction
+        oc = ray.origin - c
+        a = d @ d
+        b = 2.0 * (d @ oc)
+        disc = b * b - 4.0 * a * (oc @ oc - float(self.radius) ** 2)
+        if disc <= 0:
+            return []
+        sq = np.sqrt(disc)
+        hits = []
+        for t, entering in (((-b - sq) / (2.0 * a), True), ((-b + sq) / (2.0 * a), False)):
+            p = ray.origin + t * d
+            hits.append(Hit(t, p, (p - c) / float(self.radius), self.material, entering))
+        return hits
 
 
 class Plane:
