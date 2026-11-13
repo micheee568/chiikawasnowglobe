@@ -155,6 +155,13 @@ class Plane:
             return no_hit
         return Hit(t, ray.origin + t * ray.direction, self.normal, self.material)
 
+    def intersect_all(self, ray):
+        denom = ray.direction @ self.normal
+        if abs(denom) < 1e-12:
+            return []
+        t = ((self.point - ray.origin) @ self.normal) / denom
+        return [Hit(t, ray.origin + t * ray.direction, self.normal, self.material, denom < 0)]
+
 
 class Triangle:
 
