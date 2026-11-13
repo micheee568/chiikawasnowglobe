@@ -338,5 +338,30 @@ class TestCSGUnion(unittest.TestCase):
             CSG(self.a, self.b, "xor")
 
 
+class TestCSGIntersection(unittest.TestCase):
+
+    def setUp(self):
+        self.a = Sphere(vec([0, 0, 0]), 1.0, None)
+        self.b = Sphere(vec([1, 0, 0]), 1.0, None)
+
+    def test_overlap_gives_lens(self):
+        hits = CSG(self.a, self.b, "intersection").intersect_all(Ray(vec([-3, 0, 0]), vec([1, 0, 0])))
+        self.assertEqual([(h.t, h.entering) for h in hits], [(3.0, True), (4.0, False)])
+        np.testing.assert_almost_equal(hits[0].normal, vec([-1, 0, 0]))  # b's surface bounds the lens on the left
+        np.testing.assert_almost_equal(hits[1].normal, vec([1, 0, 0]))   # a's surface on the right
+
+    def test_disjoint_gives_nothing(self):
+        b = Sphere(vec([5, 0, 0]), 1.0, None)
+        csg = CSG(self.a, b, "intersection")
+        self.assertEqual(csg.intersect_all(Ray(vec([-3, 0, 0]), vec([1, 0, 0]))), [])
+        self.assertEqual(csg.intersect(Ray(vec([-3, 0, 0]), vec([1, 0, 0]))).t, np.inf)
+
+    def test_sphere_cut_by_half_space(self):
+        plane = Plane(vec([0, 0, 0]), vec([0, 1, 0]), None)  # solid is y < 0
+        hits = CSG(self.a, plane, "intersection").intersect_all(Ray(vec([0, 3, 0]), vec([0, -1, 0])))
+        self.assertEqual([(h.t, h.entering) for h in hits], [(3.0, True), (4.0, False)])
+        np.testing.assert_almost_equal(hits[0].normal, vec([0, 1, 0]))  # flat cut face
+
+
 if __name__ == '__main__':
     unittest.main()
