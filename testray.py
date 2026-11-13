@@ -292,5 +292,23 @@ class TestSphereIntersectAll(unittest.TestCase):
         self.assertEqual([h.entering for h in hits], [True, False])
 
 
+class TestPlaneIntersectAll(unittest.TestCase):
+
+    def setUp(self):
+        self.plane = Plane(vec([0, 1, 0]), vec([0, 1, 0]), None)  # solid is y < 1
+
+    def test_into_and_out_of_back_side(self):
+        down = self.plane.intersect_all(Ray(vec([0, 3, 0]), vec([0, -1, 0])))
+        self.assertEqual([(h.t, h.entering) for h in down], [(2.0, True)])
+        np.testing.assert_almost_equal(down[0].normal, vec([0, 1, 0]))
+        up = self.plane.intersect_all(Ray(vec([0, 0, 0]), vec([0, 1, 0])))
+        self.assertEqual([(h.t, h.entering) for h in up], [(1.0, False)])
+
+    def test_parallel_and_behind(self):
+        self.assertEqual(self.plane.intersect_all(Ray(vec([0, 3, 0]), vec([1, 0, 0]))), [])
+        hits = self.plane.intersect_all(Ray(vec([0, 3, 0]), vec([0, 1, 0])))
+        self.assertEqual([h.t for h in hits], [-2.0])  # behind the origin is kept for CSG
+
+
 if __name__ == '__main__':
     unittest.main()
