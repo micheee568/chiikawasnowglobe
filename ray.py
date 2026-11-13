@@ -164,7 +164,8 @@ class Plane:
 
 
 class CSG:
-    OPS = {"union": lambda in_a, in_b: in_a or in_b}
+    OPS = {"union": lambda in_a, in_b: in_a or in_b,
+           "intersection": lambda in_a, in_b: in_a and in_b}
 
     def __init__(self, a, b, op):
         if op not in self.OPS:
