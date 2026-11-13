@@ -310,5 +310,33 @@ class TestPlaneIntersectAll(unittest.TestCase):
         self.assertEqual([h.t for h in hits], [-2.0])  # behind the origin is kept for CSG
 
 
+class TestCSGUnion(unittest.TestCase):
+
+    def setUp(self):
+        self.a = Sphere(vec([0, 0, 0]), 1.0, None)
+        self.b = Sphere(vec([1, 0, 0]), 1.0, None)
+
+    def test_overlap_keeps_outer_boundary_only(self):
+        hits = CSG(self.a, self.b, "union").intersect_all(Ray(vec([-3, 0, 0]), vec([1, 0, 0])))
+        self.assertEqual([(h.t, h.entering) for h in hits], [(2.0, True), (5.0, False)])
+        np.testing.assert_almost_equal(hits[0].normal, vec([-1, 0, 0]))
+
+    def test_disjoint_gives_four_hits(self):
+        b = Sphere(vec([5, 0, 0]), 1.0, None)
+        hits = CSG(self.a, b, "union").intersect_all(Ray(vec([-3, 0, 0]), vec([1, 0, 0])))
+        self.assertEqual([h.t for h in hits], [2.0, 4.0, 7.0, 9.0])
+        self.assertEqual([h.entering for h in hits], [True, False, True, False])
+
+    def test_origin_inside_and_range(self):
+        csg = CSG(self.a, self.b, "union")
+        ray = Ray(vec([0.5, 0, 0]), vec([1, 0, 0]))  # inside both spheres
+        self.assertAlmostEqual(csg.intersect(ray).t, 1.5)  # exit of b, not the exit of a at 0.5
+        self.assertEqual(csg.intersect(Ray(vec([0.5, 0, 0]), vec([1, 0, 0]), end=1.0)).t, np.inf)
+
+    def test_unknown_op(self):
+        with self.assertRaises(ValueError):
+            CSG(self.a, self.b, "xor")
+
+
 if __name__ == '__main__':
     unittest.main()
