@@ -163,6 +163,42 @@ class Plane:
         return [Hit(t, ray.origin + t * ray.direction, self.normal, self.material, denom < 0)]
 
 
+class CSG:
+    OPS = {"union": lambda in_a, in_b: in_a or in_b}
+
+    def __init__(self, a, b, op):
+        if op not in self.OPS:
+            raise ValueError("unknown CSG op: %r" % (op,))
+        self.a = a
+        self.b = b
+        self.op = op
+
+    def intersect_all(self, ray):
+        """Boundary crossings of the combined solid along the full line, sorted by t."""
+        f = self.OPS[self.op]
+        hits_a = self.a.intersect_all(ray)
+        hits_b = self.b.intersect_all(ray)
+        
+        # a solid is inside at the start of the line exactly when its first crossing is an exit.
+        state = [bool(hits_a) and not hits_a[0].entering, bool(hits_b) and not hits_b[0].entering]
+        crossings = sorted([(h, 0) for h in hits_a] + [(h, 1) for h in hits_b], key=lambda c: c[0].t)
+        inside = f(*state)
+        out = []
+        for h, owner in crossings:
+            state[owner] = h.entering
+            now = f(*state)
+            if now != inside:
+                out.append(Hit(h.t, h.point, h.normal, h.material, now))
+                inside = now
+        return out
+
+    def intersect(self, ray):
+        for h in self.intersect_all(ray):
+            if ray.start <= h.t <= ray.end:
+                return h
+        return no_hit
+
+
 class Triangle:
 
     def __init__(self, vs, material):
