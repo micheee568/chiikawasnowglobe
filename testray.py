@@ -393,5 +393,34 @@ class TestCSGDifference(unittest.TestCase):
         self.assertEqual(hits, [])  # the big sphere swallows the small one
 
 
+class TestCSGNested(unittest.TestCase):
+
+    def setUp(self):
+        self.a = Sphere(vec([0, 0, 0]), 1.0, "a")
+        self.b = Sphere(vec([1, 0, 0]), 1.0, "b")
+        self.c = Sphere(vec([0.5, 0, 0]), 0.25, "c")
+        self.ray = Ray(vec([-3, 0, 0]), vec([1, 0, 0]))
+
+    def test_union_minus_sphere(self):
+        hits = CSG(CSG(self.a, self.b, "union"), self.c, "difference").intersect_all(self.ray)
+        self.assertEqual([h.entering for h in hits], [True, False, True, False])
+        np.testing.assert_almost_equal([h.t for h in hits], [2.0, 3.25, 3.75, 5.0])
+        self.assertEqual([h.material for h in hits], ["a", "c", "c", "b"])
+        np.testing.assert_almost_equal(hits[1].normal, vec([1, 0, 0]))   # c's surface flipped toward the hollow
+        np.testing.assert_almost_equal(hits[2].normal, vec([-1, 0, 0]))
+
+    def test_nested_as_subtrahend(self):
+        hits = CSG(self.a, CSG(self.b, self.c, "intersection"), "difference").intersect_all(self.ray)
+        np.testing.assert_almost_equal([h.t for h in hits], [2.0, 3.25, 3.75, 4.0])
+        np.testing.assert_almost_equal(hits[1].normal, vec([1, 0, 0]))
+
+    def test_scene_uses_csg_as_surface(self):
+        scene = Scene([CSG(CSG(self.a, self.b, "union"), self.c, "difference")])
+        hit = scene.intersect(self.ray)
+        self.assertAlmostEqual(hit.t, 2.0)
+        self.assertEqual(hit.material, "a")
+        self.assertAlmostEqual(scene.intersect(Ray(vec([-3, 0, 0]), vec([1, 0, 0]), start=2.5)).t, 3.25)
+
+
 if __name__ == '__main__':
     unittest.main()
