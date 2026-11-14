@@ -2,6 +2,7 @@ from utils import *
 from ray import *
 from cli import render
 
+# python chiikawa_blockout.py --nx 128 --outFile renders/preview.png 
 cream = Material(vec([0.9, 0.85, 0.8]))
 white = Material(vec([0.9, 0.9, 0.9]))
 yellow = Material(vec([0.9, 0.8, 0.3]))
