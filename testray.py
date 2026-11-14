@@ -363,5 +363,35 @@ class TestCSGIntersection(unittest.TestCase):
         np.testing.assert_almost_equal(hits[0].normal, vec([0, 1, 0]))  # flat cut face
 
 
+class TestCSGDifference(unittest.TestCase):
+
+    def setUp(self):
+        self.outer = Sphere(vec([0, 0, 0]), 1.0, None)
+        self.inner = Sphere(vec([0, 0, 0]), 0.5, None)
+        self.ray = Ray(vec([-3, 0, 0]), vec([1, 0, 0]))
+
+    def test_hollow_shell_hits_and_flipped_normals(self):
+        hits = CSG(self.outer, self.inner, "difference").intersect_all(self.ray)
+        self.assertEqual([(h.t, h.entering) for h in hits], [(2.0, True), (2.5, False), (3.5, True), (4.0, False)])
+        np.testing.assert_almost_equal(hits[0].normal, vec([-1, 0, 0]))  # outer surface, unchanged
+        np.testing.assert_almost_equal(hits[1].normal, vec([1, 0, 0]))   # inner surface faces the hollow
+        np.testing.assert_almost_equal(hits[2].normal, vec([-1, 0, 0]))
+        np.testing.assert_almost_equal(hits[3].normal, vec([1, 0, 0]))
+
+    def test_ray_into_hollow_sees_flipped_normal(self):
+        hit = CSG(self.outer, self.inner, "difference").intersect(Ray(vec([-3, 0, 0]), vec([1, 0, 0]), start=2.2))
+        self.assertAlmostEqual(hit.t, 2.5)
+        np.testing.assert_almost_equal(hit.normal, vec([1, 0, 0]))
+
+    def test_disjoint_subtrahend_changes_nothing(self):
+        b = Sphere(vec([5, 0, 0]), 1.0, None)
+        hits = CSG(self.outer, b, "difference").intersect_all(self.ray)
+        self.assertEqual([h.t for h in hits], [2.0, 4.0])
+
+    def test_order_matters(self):
+        hits = CSG(self.inner, self.outer, "difference").intersect_all(self.ray)
+        self.assertEqual(hits, [])  # the big sphere swallows the small one
+
+
 if __name__ == '__main__':
     unittest.main()
