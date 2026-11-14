@@ -41,7 +41,8 @@ def render(camera, scene, lights, flipY=False):
     global _job
     _job = (camera, scene, lights, args.nx, ny)
     offsets = [((a + 0.5) / args.ss, (b + 0.5) / args.ss) for a in range(args.ss) for b in range(args.ss)]
-    if args.procs > 1: 
+    if args.procs > 1:  # fork, not spawn: spawn would re-run the scene script in every worker
+        with multiprocessing.get_context('fork').Pool(args.procs) as pool:
             parts = pool.map(_render_part, offsets)
     else:
         parts = [_render_part(o) for o in offsets]
