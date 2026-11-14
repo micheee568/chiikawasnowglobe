@@ -165,7 +165,10 @@ class Plane:
 
 class CSG:
     OPS = {"union": lambda in_a, in_b: in_a or in_b,
-           "intersection": lambda in_a, in_b: in_a and in_b}
+           "intersection": lambda in_a, in_b: in_a and in_b,
+           "difference": lambda in_a, in_b: in_a and not in_b}
+    
+    FLIPS_B = {"difference"}
 
     def __init__(self, a, b, op):
         if op not in self.OPS:
@@ -189,7 +192,8 @@ class CSG:
             state[owner] = h.entering
             now = f(*state)
             if now != inside:
-                out.append(Hit(h.t, h.point, h.normal, h.material, now))
+                n = -h.normal if owner == 1 and self.op in self.FLIPS_B else h.normal
+                out.append(Hit(h.t, h.point, n, h.material, now))
                 inside = now
         return out
 
