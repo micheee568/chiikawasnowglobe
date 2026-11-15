@@ -325,8 +325,8 @@ class PointLight:
         r = np.linalg.norm(lvec)
         l = lvec / r
         
-        shadow = Ray(p, l, start=SHADOW_EPS, end=r)
-        if scene.intersect(shadow).t < np.inf:
+        sray = Ray(p, l, start=SHADOW_EPS, end=r)
+        if scene.intersect(sray, shadow=True).t < np.inf:
             return vec([0, 0, 0])
         v = -ray.direction / np.linalg.norm(ray.direction)
         h = normalize(l + v)
@@ -371,17 +371,20 @@ class Scene:
         self.surfs = surfs
         self.bg_color = bg_color
 
-    def intersect(self, ray):
+    def intersect(self, ray, shadow=False):
         """Computes the first (smallest t) intersection between a ray and the scene.
 
         Parameters:
           ray : Ray -- the ray to intersect with the scene
+          shadow : bool -- if True, transmissive (glass) surfaces are ignored, so they don't block light
         Return:
           Hit -- the hit data
         """
         best = no_hit
         for s in self.surfs:
             h = s.intersect(ray)
+            if shadow and h.t < np.inf and np.any(h.material.k_t):
+                continue
             if h.t < best.t:
                 best = h
         return best
@@ -427,6 +430,25 @@ def shade(ray, hit, scene, lights, depth=0):
         else:
             rcolor = scene.bg_color
         color = color + k_m * rcolor
+
+    k_t = hit.material.k_t
+    if depth < MAX_DEPTH and np.any(k_t):
+        d = ray.direction / np.linalg.norm(ray.direction)
+        n = hit.normal
+        if d @ n < 0:                       # entering material
+            eta = 1.0 / hit.material.ior
+        else:                               # leaving material
+            n = -n
+            eta = hit.material.ior
+        t_dir = refract(d, n, eta) # None if total internal reflection, so nothing transmited
+        if t_dir is not None:               
+            tray = Ray(hit.point, t_dir, start=SHADOW_EPS)
+            thit = scene.intersect(tray)
+            if thit.t < np.inf:
+                tcolor = shade(tray, thit, scene, lights, depth + 1)
+            else:
+                tcolor = scene.bg_color
+            color = color + k_t * tcolor
     return color
 
 
