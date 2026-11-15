@@ -450,5 +450,35 @@ class TestRefract(unittest.TestCase):
         self.assertIsNone(refract(d, self.n, 1.5))
 
 
+class TestTransmission(unittest.TestCase):
+
+    def setUp(self):
+        self.bg = vec([0.2, 0.4, 0.6])
+        self.glass = Material(vec([0, 0, 0]), ior=1.5, k_t=0.5)
+        self.sphere = Sphere(vec([0, 0, 0]), 1.0, self.glass)
+        self.scene = Scene([self.sphere], bg_color=self.bg)
+
+    def test_ray_through_center_of_glass_sphere(self):
+        ray = Ray(vec([0, 0, 5]), vec([0, 0, -1]))
+        hit = self.scene.intersect(ray)
+        np.testing.assert_allclose(shade(ray, hit, self.scene, []), 0.25 * self.bg, rtol=1e-6)
+
+    def test_off_center_ray_bends_toward_axis(self):
+        ray = Ray(vec([0.5, 0, 5]), vec([0, 0, -1]))
+        hit = self.scene.intersect(ray)
+        t_dir = refract(vec([0, 0, -1]), hit.normal, 1 / 1.5)
+        self.assertLess(t_dir[0], 0)    
+
+    def test_glass_does_not_block_shadow_rays(self):
+        ray = Ray(vec([-1, 1, 0]), vec([1, -1, 0]))
+        hit = Hit(1.0, vec([0, 0, 0]), vec([0, 1, 0]), Material(vec([0.5, 0.5, 0.5])))
+        light = PointLight(vec([0, 2, 0]), vec([1, 1, 1]))
+        glass_scene = Scene([Sphere(vec([0, 1, 0]), 0.2, self.glass)])
+        opaque_scene = Scene([Sphere(vec([0, 1, 0]), 0.2, Material(vec([0.5, 0.5, 0.5])))])
+        self.assertGreater(light.illuminate(ray, hit, glass_scene)[0], 0)
+        np.testing.assert_allclose(light.illuminate(ray, hit, opaque_scene), 0)
+        self.assertLess(glass_scene.intersect(Ray(vec([0, 5, 0]), vec([0, -1, 0]))).t, np.inf)
+
+
 if __name__ == '__main__':
     unittest.main()
