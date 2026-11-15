@@ -36,7 +36,7 @@ class Ray:
 
 class Material:
 
-    def __init__(self, k_d, k_s=0., p=20., k_m=0., k_a=None):
+    def __init__(self, k_d, k_s=0., p=20., k_m=0., k_a=None, ior=1.0, k_t=0.):
         """Create a new material with the given parameters.
 
         Parameters:
@@ -45,12 +45,16 @@ class Material:
           p : float -- the specular exponent
           k_m : (3,) or float -- the mirror reflection coefficient
           k_a : (3,) -- the ambient coefficient (defaults to match diffuse color)
+          ior : float -- index of refraction (1.0 = air, about 1.5 = glass)
+          k_t : (3,) or float -- the transmitted (refracted) fraction; 0 means opaque
         """
         self.k_d = k_d
         self.k_s = k_s
         self.p = p
         self.k_m = k_m
         self.k_a = k_a if k_a is not None else k_d
+        self.ior = ior
+        self.k_t = k_t
 
 
 class Hit:
@@ -385,6 +389,13 @@ class Scene:
 
 MAX_DEPTH = 4
 SHADOW_EPS = 1e-6
+
+def refract(d, n, eta):
+    cos_i = -d @ n
+    k = 1 - eta**2 * (1 - cos_i**2)
+    if k < 0:
+        return None
+    return eta * d + (eta * cos_i - np.sqrt(k)) * n
 
 def shade(ray, hit, scene, lights, depth=0):
     """Compute shading for a ray-surface intersection.

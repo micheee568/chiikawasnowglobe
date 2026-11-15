@@ -422,5 +422,33 @@ class TestCSGNested(unittest.TestCase):
         self.assertAlmostEqual(scene.intersect(Ray(vec([-3, 0, 0]), vec([1, 0, 0]), start=2.5)).t, 3.25)
 
 
+class TestRefract(unittest.TestCase):
+
+    def setUp(self):
+        self.n = vec([0, 1, 0])
+
+    def test_material_defaults(self):
+        m = Material(vec([1, 1, 1]))
+        self.assertEqual(m.ior, 1.0)
+        self.assertEqual(m.k_t, 0.)
+
+    def test_normal_incidence_goes_straight(self):
+        np.testing.assert_almost_equal(refract(vec([0, -1, 0]), self.n, 1 / 1.5), vec([0, -1, 0]))
+
+    def test_eta_one_unchanged(self):
+        d = normalize(vec([1, -1, 0]))
+        np.testing.assert_almost_equal(refract(d, self.n, 1.0), d)
+
+    def test_snell_45_degrees_into_glass(self):
+        d = normalize(vec([1, -1, 0]))
+        t = refract(d, self.n, 1 / 1.5)
+        np.testing.assert_almost_equal(t, vec([np.sqrt(2) / 3, -np.sqrt(7) / 3, 0]))
+        self.assertAlmostEqual(t[0], np.sin(np.pi / 4) / 1.5)   # sin(theta_t) = sin(theta_i) / 1.5
+
+    def test_total_internal_reflection(self):
+        d = normalize(vec([1, -0.1, 0]))
+        self.assertIsNone(refract(d, self.n, 1.5))
+
+
 if __name__ == '__main__':
     unittest.main()
