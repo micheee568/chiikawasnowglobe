@@ -461,7 +461,13 @@ class TestTransmission(unittest.TestCase):
     def test_ray_through_center_of_glass_sphere(self):
         ray = Ray(vec([0, 0, 5]), vec([0, 0, -1]))
         hit = self.scene.intersect(ray)
-        np.testing.assert_allclose(shade(ray, hit, self.scene, []), 0.25 * self.bg, rtol=1e-6)
+        R, T = 0.04, 0.96 * 0.5
+        f = 0.0                       
+        f = T                        
+        f = R * f + T                   
+        f = R * f + T                 
+        f = R * 1.0 + T * f            
+        np.testing.assert_allclose(shade(ray, hit, self.scene, []), f * self.bg, rtol=1e-6)
 
     def test_off_center_ray_bends_toward_axis(self):
         ray = Ray(vec([0.5, 0, 5]), vec([0, 0, -1]))
@@ -478,6 +484,19 @@ class TestTransmission(unittest.TestCase):
         self.assertGreater(light.illuminate(ray, hit, glass_scene)[0], 0)
         np.testing.assert_allclose(light.illuminate(ray, hit, opaque_scene), 0)
         self.assertLess(glass_scene.intersect(Ray(vec([0, 5, 0]), vec([0, -1, 0]))).t, np.inf)
+
+
+class TestFresnel(unittest.TestCase):
+
+    def test_head_on_is_about_four_percent(self):
+        self.assertAlmostEqual(schlick(1.0, 1.5), 0.04)
+
+    def test_glancing_reflects_everything(self):
+        self.assertAlmostEqual(schlick(0.0, 1.5), 1.0)
+
+    def test_more_reflective_at_shallower_angles(self):
+        self.assertLess(schlick(1.0, 1.5), schlick(0.5, 1.5))
+        self.assertLess(schlick(0.5, 1.5), schlick(0.1, 1.5))
 
 
 if __name__ == '__main__':
