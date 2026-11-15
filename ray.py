@@ -400,6 +400,10 @@ def refract(d, n, eta):
         return None
     return eta * d + (eta * cos_i - np.sqrt(k)) * n
 
+def schlick(cos, ior):
+    r0 = ((1 - ior) / (1 + ior)) ** 2
+    return r0 + (1 - r0) * (1 - cos) ** 5
+
 def shade(ray, hit, scene, lights, depth=0):
     """Compute shading for a ray-surface intersection.
 
@@ -435,20 +439,39 @@ def shade(ray, hit, scene, lights, depth=0):
     if depth < MAX_DEPTH and np.any(k_t):
         d = ray.direction / np.linalg.norm(ray.direction)
         n = hit.normal
-        if d @ n < 0:                       # entering material
+        entering = d @ n < 0
+        if entering:                        # entering material
             eta = 1.0 / hit.material.ior
         else:                               # leaving material
             n = -n
             eta = hit.material.ior
         t_dir = refract(d, n, eta) # None if total internal reflection, so nothing transmited
-        if t_dir is not None:               
+
+        # fraction reflected: all of it on total internal reflection
+        if t_dir is None:
+            R = 1.0
+
+        # Schilck using air side angle
+        else:
+            R = schlick(-d @ n if entering else -t_dir @ n, hit.material.ior)
+
+        refl = d - 2.0 * (n @ d) * n
+        rray = Ray(hit.point, refl, start=SHADOW_EPS)
+        rhit = scene.intersect(rray)
+        if rhit.t < np.inf:
+            rcolor = shade(rray, rhit, scene, lights, depth + 1)
+        else:
+            rcolor = scene.bg_color
+        color = color + R * rcolor
+
+        if t_dir is not None:
             tray = Ray(hit.point, t_dir, start=SHADOW_EPS)
             thit = scene.intersect(tray)
             if thit.t < np.inf:
                 tcolor = shade(tray, thit, scene, lights, depth + 1)
             else:
                 tcolor = scene.bg_color
-            color = color + k_t * tcolor
+            color = color + (1 - R) * k_t * tcolor
     return color
 
 
